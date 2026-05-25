@@ -1,4 +1,10 @@
+/// Solves Rubik's Cube states using the min2phase two-phase search algorithm.
+///
+/// Create one `Search` instance per solve stream. After calling `solution`, use
+/// `next` to continue searching from the same state for additional or shorter
+/// solutions under a new probe budget.
 public final class Search {
+    /// Indicates whether the twist/flip pruning table is enabled in this build.
     public static let USE_TWIST_FLIP_PRUN = true
 
     static let MAX_PRE_MOVES = 20
@@ -44,11 +50,19 @@ public final class Search {
 
     var isRec = false
 
+    /// Verbose flag that inserts `.  ` between phase 1 and phase 2 moves.
     public static let USE_SEPARATOR = 0x1
+
+    /// Verbose flag that returns the inverse solution as a scramble/state generator.
     public static let INVERSE_SOLUTION = 0x2
+
+    /// Verbose flag that appends the solution length, for example `(21f)`.
     public static let APPEND_LENGTH = 0x4
+
+    /// Verbose flag that requests an optimal solution search.
     public static let OPTIMAL_SOLUTION = 0x8
 
+    /// Creates a reusable solver instance.
     public init() {
         for i in 0..<21 {
             nodeUD[i] = CoordCube()
@@ -65,6 +79,20 @@ public final class Search {
         }
     }
 
+    /// Computes a solution for a cube facelet string.
+    ///
+    /// The facelet string must contain 54 characters in `URFDLB` center-relative
+    /// order, matching the original min2phase format. Use `Tools.fromScramble`
+    /// to create this string from a move sequence.
+    ///
+    /// - Parameters:
+    ///   - facelets: The cube state as 54 facelets.
+    ///   - maxDepth: Maximum allowed solution length.
+    ///   - probeMax: Maximum number of phase-2 probes before returning `Error 8`.
+    ///   - probeMin: Minimum phase-2 probes to spend before accepting a found
+    ///     solution; values above `probeMax` are clamped.
+    ///   - verbose: Bitmask of `Search` verbose flags.
+    /// - Returns: A solution string, or `Error 1` through `Error 8`.
     public func solution(_ facelets: String, _ maxDepth: Int, _ probeMax: Int64, _ probeMin: Int64, _ verbose: Int) -> String {
         let check = verify(facelets)
         if check != 0 {
@@ -103,6 +131,18 @@ public final class Search {
         }
     }
 
+    /// Continues searching the cube from the previous `solution` call.
+    ///
+    /// Use this to spend more probes after `solution` returns `Error 8`, or to
+    /// look for a shorter solution after an initial solution has been found.
+    ///
+    /// - Parameters:
+    ///   - probeMax: Maximum number of phase-2 probes for this continuation.
+    ///   - probeMin: Minimum phase-2 probes to spend before accepting a found
+    ///     solution; values above `probeMax` are clamped.
+    ///   - verbose: Bitmask of `Search` verbose flags.
+    /// - Returns: A solution string, or `Error 7`/`Error 8` if no solution is
+    ///   found within the requested limits.
     public func next(_ probeMax: Int64, _ probeMin: Int64, _ verbose: Int) -> String {
         probe = 0
         self.probeMax = probeMax
@@ -113,18 +153,32 @@ public final class Search {
         return (verbose & Search.OPTIMAL_SOLUTION) == 0 ? search() : searchopt()
     }
 
+    /// Returns whether the full pruning tables have been initialized.
+    ///
+    /// - Returns: `true` after `initialize()` has completed or compatible cached
+    ///   tables have been loaded.
     public static func isInited() -> Bool {
         inited
     }
 
+    /// Returns the number of phase-2 probes used by the most recent search call.
+    ///
+    /// - Returns: The probe count for the most recent `solution` or `next` call.
     public func numberOfProbes() -> Int64 {
         probe
     }
 
+    /// Returns the length of the current best solution.
+    ///
+    /// - Returns: The number of face turns in the most recent accepted solution.
     public func length() -> Int {
         solLen
     }
 
+    /// Builds all move and pruning tables eagerly.
+    ///
+    /// Calling this once at startup avoids the partial lazy initialization cost
+    /// on the first solve.
     public static func initialize() {
         CoordCube.initTables(true)
         inited = true

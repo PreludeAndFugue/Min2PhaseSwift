@@ -1,24 +1,44 @@
 import Foundation
 
+/// A source of bounded pseudo-random integers used by the cube random-state helpers.
 public protocol Min2PhaseRandomSource: AnyObject {
+    /// Returns a pseudo-random integer in `0..<bound`.
+    ///
+    /// - Parameter bound: The exclusive upper bound. Must be greater than zero.
+    /// - Returns: A pseudo-random value less than `bound`.
     func nextInt(_ bound: Int) -> Int
 }
 
+/// A Swift implementation of Java's `java.util.Random` linear congruential generator.
+///
+/// Use this type when you need deterministic parity with the original Java
+/// min2phase tests and benchmarks.
 public final class JavaRandom: Min2PhaseRandomSource {
     private var seed: Int64
 
+    /// Creates a random source seeded from the current time in milliseconds.
     public convenience init() {
         self.init(seed: Int64(DateSeed.defaultSeed))
     }
 
+    /// Creates a random source with the same seeding behavior as `java.util.Random`.
+    ///
+    /// - Parameter seed: The external seed value.
     public init(seed: Int64) {
         self.seed = (seed ^ JavaRandom.multiplier) & JavaRandom.mask
     }
 
+    /// Resets the generator to the same state Java would produce for `seed`.
+    ///
+    /// - Parameter seed: The external seed value.
     public func setSeed(_ seed: Int64) {
         self.seed = (seed ^ JavaRandom.multiplier) & JavaRandom.mask
     }
 
+    /// Returns a pseudo-random integer in `0..<bound`.
+    ///
+    /// - Parameter bound: The exclusive upper bound. Must be greater than zero.
+    /// - Returns: A pseudo-random value less than `bound`.
     public func nextInt(_ bound: Int) -> Int {
         precondition(bound > 0, "bound must be positive")
         if (bound & -bound) == bound {
@@ -33,6 +53,9 @@ public final class JavaRandom: Min2PhaseRandomSource {
         return value
     }
 
+    /// Returns the next Java-compatible 64-bit pseudo-random value.
+    ///
+    /// - Returns: A value generated from two consecutive 32-bit Java random draws.
     public func nextLong() -> Int64 {
         return (Int64(next(32)) << 32) + Int64(next(32))
     }

@@ -1,12 +1,23 @@
 import Foundation
 
+/// Utility functions for generating, converting, verifying, and caching cube states.
 public enum Tools {
+    /// Errors thrown while loading serialized min2phase table data.
     public enum CacheError: Error {
+        /// The supplied table data ended before all expected values were read.
         case truncatedData
     }
 
     private static var gen: Min2PhaseRandomSource = JavaRandom()
 
+    /// Loads precomputed move and pruning tables from Java-compatible cache data.
+    ///
+    /// The binary layout matches the original Java `Tools.initFrom(DataInput)`
+    /// table order and big-endian primitive encoding.
+    ///
+    /// - Parameter data: Serialized table data previously produced by
+    ///   `saveToData()` or a compatible Java cache.
+    /// - Throws: `Tools.CacheError.truncatedData` when `data` is incomplete.
     public static func initFrom(_ data: Data) throws {
         if Search.inited && CoordCube.initLevel == 2 {
             return
@@ -46,6 +57,11 @@ public enum Tools {
         CoordCube.initLevel = 2
     }
 
+    /// Serializes the full move and pruning tables to Java-compatible cache data.
+    ///
+    /// This method fully initializes the solver tables before writing them.
+    ///
+    /// - Returns: A binary cache payload that can be passed to `initFrom`.
     public static func saveToData() -> Data {
         Search.initialize()
         while CoordCube.initLevel != 2 {
@@ -84,14 +100,25 @@ public enum Tools {
         return writer.data
     }
 
+    /// Sets the process-wide random source used by parameterless random helpers.
+    ///
+    /// - Parameter source: The random source to use for future calls such as
+    ///   `randomCube()`.
     public static func setRandomSource(_ source: Min2PhaseRandomSource) {
         gen = source
     }
 
+    /// Generates a uniformly random solvable cube state.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomCube() -> String {
         randomState(nil, nil, nil, nil, gen)
     }
 
+    /// Generates a uniformly random solvable cube state using a supplied source.
+    ///
+    /// - Parameter gen: The random source used for this generation only.
+    /// - Returns: A 54-character facelet string.
     public static func randomCube(_ gen: Min2PhaseRandomSource) -> String {
         randomState(nil, nil, nil, nil, gen)
     }
@@ -270,6 +297,9 @@ public enum Tools {
         return Util.toFaceCube(CubieCube(cpVal, coVal, epVal, eoVal))
     }
 
+    /// Generates a random cube with the last-layer pieces constrained to the last layer.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomLastLayer() -> String {
         randomState(
             [-1, -1, -1, -1, 4, 5, 6, 7],
@@ -280,6 +310,9 @@ public enum Tools {
         )
     }
 
+    /// Generates a random cube with the last F2L slot and last layer unsolved.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomLastSlot() -> String {
         randomState(
             [-1, -1, -1, -1, -1, 5, 6, 7],
@@ -290,6 +323,9 @@ public enum Tools {
         )
     }
 
+    /// Generates a random ZB last-layer cube state with all edges oriented.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomZBLastLayer() -> String {
         randomState(
             [-1, -1, -1, -1, 4, 5, 6, 7],
@@ -300,6 +336,9 @@ public enum Tools {
         )
     }
 
+    /// Generates a random last-layer corner-only cube state.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomCornerOfLastLayer() -> String {
         randomState(
             [-1, -1, -1, -1, 4, 5, 6, 7],
@@ -310,6 +349,9 @@ public enum Tools {
         )
     }
 
+    /// Generates a random last-layer edge-only cube state.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomEdgeOfLastLayer() -> String {
         randomState(
             [],
@@ -320,6 +362,9 @@ public enum Tools {
         )
     }
 
+    /// Generates a random cube with the cross edges solved.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomCrossSolved() -> String {
         randomState(
             nil,
@@ -330,18 +375,35 @@ public enum Tools {
         )
     }
 
+    /// Generates a random cube with all edge pieces solved.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomEdgeSolved() -> String {
         randomState(nil, nil, [], [], gen)
     }
 
+    /// Generates a random cube with all corner pieces solved.
+    ///
+    /// - Returns: A 54-character facelet string.
     public static func randomCornerSolved() -> String {
         randomState([], [], nil, nil, gen)
     }
 
+    /// Returns the SuperFlip cube state.
+    ///
+    /// - Returns: A 54-character facelet string for the SuperFlip position.
     public static func superFlip() -> String {
         Util.toFaceCube(CubieCube(0, 0, 0, 2047))
     }
 
+    /// Converts a move array into the resulting cube facelet string.
+    ///
+    /// Move values use the internal min2phase order: `U`, `U2`, `U'`, `R`,
+    /// `R2`, `R'`, `F`, `F2`, `F'`, `D`, `D2`, `D'`, `L`, `L2`, `L'`, `B`,
+    /// `B2`, `B'`.
+    ///
+    /// - Parameter scramble: The move indices to apply to the solved cube.
+    /// - Returns: A 54-character facelet string.
     public static func fromScramble(_ scramble: [Int]) -> String {
         _ = CubieCube.bootstrap
         var c1 = CubieCube()
@@ -354,6 +416,13 @@ public enum Tools {
         return Util.toFaceCube(c1)
     }
 
+    /// Converts a standard outer-move scramble string into a cube facelet string.
+    ///
+    /// Recognized moves are `U`, `R`, `F`, `D`, `L`, and `B` with optional `2`
+    /// or `'` suffixes. Other characters are ignored.
+    ///
+    /// - Parameter s: The scramble string to apply to the solved cube.
+    /// - Returns: A 54-character facelet string.
     public static func fromScramble(_ s: String) -> String {
         var arr = Array(repeating: 0, count: s.count)
         var j = 0
@@ -393,6 +462,13 @@ public enum Tools {
         return fromScramble(Array(arr.prefix(j)))
     }
 
+    /// Verifies whether a facelet string describes a solvable cube.
+    ///
+    /// - Parameter facelets: The cube state as 54 facelets.
+    /// - Returns: `0` for a solvable cube, or a negative error code matching the
+    ///   min2phase verifier: `-1` invalid facelet counts, `-2` missing edges,
+    ///   `-3` edge flip error, `-4` missing corners, `-5` corner twist error,
+    ///   `-6` permutation parity error.
     public static func verify(_ facelets: String) -> Int {
         Search().verify(facelets)
     }
