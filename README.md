@@ -37,6 +37,39 @@ let solution = search.solution(
 print(solution)
 ```
 
+
+## Getting A Move Array For An Unbiased Random Cube
+
+`Tools.randomCube()` samples a cube state directly, so there is no original move
+array to recover. To get a move array that produces the same state, solve the
+cube and invert the solution.
+
+The package exposes this as `Tools.moveArray(fromCube:)`:
+
+```swift
+let cube = Tools.randomCube()
+
+if let moves = Tools.moveArray(fromCube: cube) {
+    let regeneratedCube = Tools.fromScramble(moves)
+    print(regeneratedCube == cube) // true
+}
+```
+
+You can also use the lower-level helpers directly:
+
+```swift
+let cube = Tools.randomCube()
+let solution = Search().solution(cube, 21, 100_000, 0, 0)
+
+let solutionMoves = Tools.moveArray(from: solution)
+let scrambleMoves = Tools.inverseMoveArray(solutionMoves)
+
+print(Tools.fromScramble(scrambleMoves) == cube) // true
+```
+
+`Tools.moveArray(fromCube:)` returns `nil` if the solver returns an error, such
+as an invalid cube state or a probe/depth limit failure.
+
 ## Running Tests
 
 From this directory:

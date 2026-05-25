@@ -13,6 +13,14 @@ final class Min2PhaseTests: XCTestCase {
         XCTAssertEqual(Tools.fromScramble(moves), Tools.fromScramble("R U R' U' F2"))
     }
 
+    func testMoveArrayParsingAndInversion() {
+        let moves = Tools.moveArray(from: "R U R' U' F2 . (5f)")
+        XCTAssertEqual(moves, [Util.Rx1, Util.Ux1, Util.Rx3, Util.Ux3, Util.Fx2])
+
+        let solved = Tools.fromScramble([])
+        XCTAssertEqual(Tools.fromScramble(moves + Tools.inverseMoveArray(moves)), solved)
+    }
+
     func testPermutationCoordinateRoundTrips() {
         var corners = [0, 1, 2, 3, 4, 5, 6, 7]
         var edges = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22]
@@ -30,6 +38,13 @@ final class Min2PhaseTests: XCTestCase {
         let solution = search.solution(cube, 21, 100_000, 0, Search.INVERSE_SOLUTION)
         XCTAssertFalse(solution.hasPrefix("Error"), solution)
         XCTAssertEqual(Tools.fromScramble(solution), cube)
+    }
+
+    func testMoveArrayFromCubeGeneratesSameState() {
+        let cube = Tools.fromScramble("R U R' U' F2")
+        let moves = Tools.moveArray(fromCube: cube, maxDepth: 21, probeMax: 100_000)
+        XCTAssertNotNil(moves)
+        XCTAssertEqual(Tools.fromScramble(moves ?? []), cube)
     }
 
     func testSeededRandomCubeIsSolvable() {

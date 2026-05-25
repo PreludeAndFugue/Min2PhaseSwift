@@ -123,6 +123,74 @@ public enum Tools {
         randomState(nil, nil, nil, nil, gen)
     }
 
+    /// Finds a move array that generates the supplied cube state.
+    ///
+    /// This is useful for unbiased states returned by `randomCube()`. Because
+    /// `randomCube()` samples the cube space directly, there is no original
+    /// scramble to recover. This method solves the cube, parses that solution,
+    /// and returns the inverse move array, which is a valid generator for the
+    /// same state.
+    ///
+    /// - Parameters:
+    ///   - facelets: The cube state as a 54-character facelet string.
+    ///   - maxDepth: Maximum allowed solver depth.
+    ///   - probeMax: Maximum number of phase-2 probes before giving up.
+    ///   - probeMin: Minimum number of phase-2 probes to spend before accepting
+    ///     a solution; values above `probeMax` are clamped by `Search`.
+    ///   - verbose: Solver verbose flags. `INVERSE_SOLUTION` and
+    ///     `APPEND_LENGTH` are ignored because this method needs a parseable
+    ///     forward solution before inversion.
+    /// - Returns: A move array that produces `facelets`, or `nil` if the solver
+    ///   returns an error.
+    public static func moveArray(
+        fromCube facelets: String,
+        maxDepth: Int = 21,
+        probeMax: Int64 = 100_000,
+        probeMin: Int64 = 0,
+        verbose: Int = 0
+    ) -> [Int]? {
+        let parseableVerbose = verbose & ~Search.INVERSE_SOLUTION & ~Search.APPEND_LENGTH
+        let solution = Search().solution(facelets, maxDepth, probeMax, probeMin, parseableVerbose)
+        if solution.hasPrefix("Error") {
+            return nil
+        }
+        return inverseMoveArray(moveArray(from: solution))
+    }
+
+    /// Parses a move string into the internal min2phase move-array encoding.
+    ///
+    /// Recognized moves are `U`, `R`, `F`, `D`, `L`, and `B` with optional `2`
+    /// or `'` suffixes. Separators such as spaces and `.` are ignored.
+    ///
+    /// - Parameter moves: A standard outer-move string.
+    /// - Returns: Move indices in the order accepted by `fromScramble(_:)`.
+    public static func moveArray(from moves: String) -> [Int] {
+        parseMoveArray(moves)
+    }
+
+    /// Returns the inverse of a move array.
+    ///
+    /// Applying the returned array after `moves` returns the cube to its prior
+    /// state. Move values must be in `0..<18`.
+    ///
+    /// - Parameter moves: Move indices in the order accepted by
+    ///   `fromScramble(_:)`.
+    /// - Returns: The inverse move array.
+    public static func inverseMoveArray(_ moves: [Int]) -> [Int] {
+        moves.reversed().map { move in
+            precondition((0..<18).contains(move), "move must be in 0..<18")
+            let axis = move / 3 * 3
+            switch move % 3 {
+            case 0:
+                return axis + 2
+            case 1:
+                return axis + 1
+            default:
+                return axis
+            }
+        }
+    }
+
     private static func resolveOri(_ arr: inout [Int], _ base: Int, _ gen: Min2PhaseRandomSource) -> Int {
         var sum = 0
         var idx = 0
@@ -297,6 +365,57 @@ public enum Tools {
         return Util.toFaceCube(CubieCube(cpVal, coVal, epVal, eoVal))
     }
 
+    private static func parseMoveArray(_ s: String) -> [Int] {
+        var moves = [Int]()
+        var pendingAxis: Int?
+
+        func appendPending() {
+            if let axis = pendingAxis {
+                moves.append(axis)
+                pendingAxis = nil
+            }
+        }
+
+        for ch in s {
+            switch ch {
+            case "U":
+                appendPending()
+                pendingAxis = 0
+            case "R":
+                appendPending()
+                pendingAxis = 3
+            case "F":
+                appendPending()
+                pendingAxis = 6
+            case "D":
+                appendPending()
+                pendingAxis = 9
+            case "L":
+                appendPending()
+                pendingAxis = 12
+            case "B":
+                appendPending()
+                pendingAxis = 15
+            case "2":
+                if let axis = pendingAxis {
+                    moves.append(axis + 1)
+                    pendingAxis = nil
+                }
+            case "'":
+                if let axis = pendingAxis {
+                    moves.append(axis + 2)
+                    pendingAxis = nil
+                }
+            case " ", "\t", "\n", "\r", ".":
+                appendPending()
+            default:
+                appendPending()
+            }
+        }
+        appendPending()
+        return moves
+    }
+
     /// Generates a random cube with the last-layer pieces constrained to the last layer.
     ///
     /// - Returns: A 54-character facelet string.
@@ -424,42 +543,7 @@ public enum Tools {
     /// - Parameter s: The scramble string to apply to the solved cube.
     /// - Returns: A 54-character facelet string.
     public static func fromScramble(_ s: String) -> String {
-        var arr = Array(repeating: 0, count: s.count)
-        var j = 0
-        var axis = -1
-        for ch in s {
-            switch ch {
-            case "U":
-                axis = 0
-            case "R":
-                axis = 3
-            case "F":
-                axis = 6
-            case "D":
-                axis = 9
-            case "L":
-                axis = 12
-            case "B":
-                axis = 15
-            case " ":
-                if axis != -1 {
-                    arr[j] = axis
-                    j += 1
-                }
-                axis = -1
-            case "2":
-                axis += 1
-            case "'":
-                axis += 2
-            default:
-                continue
-            }
-        }
-        if axis != -1 {
-            arr[j] = axis
-            j += 1
-        }
-        return fromScramble(Array(arr.prefix(j)))
+        fromScramble(parseMoveArray(s))
     }
 
     /// Verifies whether a facelet string describes a solvable cube.
