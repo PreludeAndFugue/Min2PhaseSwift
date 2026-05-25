@@ -167,7 +167,7 @@ final class Min2PhaseBenchmarkTests: XCTestCase {
         print(isOptimal
             ? "========== Selected Scramble Solving Test (Optimal Solver) =========="
             : "========== Selected Scramble Solving Test (Two-phase Solver) ==========")
-        let identityCube = Tools.fromScramble([])
+        let identityCube = Tools.fromScramble([Move]())
         print("IdCube Test: \"\(search.solution(identityCube, 21, 100_000, 0, Search.OPTIMAL_SOLUTION))\"")
 
         let maxOptAll = 3

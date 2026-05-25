@@ -112,6 +112,26 @@ public final class Search {
         return (verbose & Search.OPTIMAL_SOLUTION) == 0 ? search() : searchopt()
     }
 
+    /// Computes a solution for a cube facelet string using Swift-native options.
+    ///
+    /// - Parameters:
+    ///   - facelets: The cube state as 54 facelets.
+    ///   - maxDepth: Maximum allowed solution length.
+    ///   - probeMax: Maximum number of phase-2 probes before returning `Error 8`.
+    ///   - probeMin: Minimum phase-2 probes to spend before accepting a found
+    ///     solution; values above `probeMax` are clamped.
+    ///   - options: Formatting and search options.
+    /// - Returns: A solution string, or `Error 1` through `Error 8`.
+    public func solution(
+        _ facelets: String,
+        maxDepth: Int = 21,
+        probeMax: Int64 = 100_000,
+        probeMin: Int64 = 0,
+        options: SearchOptions = []
+    ) -> String {
+        solution(facelets, maxDepth, probeMax, probeMin, options.rawValue)
+    }
+
     func initSearch() {
         conjMask = (Search.TRY_INVERSE ? 0 : 0x38) | (Search.TRY_THREE_AXES ? 0 : 0x36)
         selfSym = cc.selfSymmetry()
@@ -153,6 +173,23 @@ public final class Search {
         return (verbose & Search.OPTIMAL_SOLUTION) == 0 ? search() : searchopt()
     }
 
+    /// Continues searching the cube from the previous `solution` call.
+    ///
+    /// - Parameters:
+    ///   - probeMax: Maximum number of phase-2 probes for this continuation.
+    ///   - probeMin: Minimum phase-2 probes to spend before accepting a found
+    ///     solution; values above `probeMax` are clamped.
+    ///   - options: Formatting and search options.
+    /// - Returns: A solution string, or `Error 7`/`Error 8` if no solution is
+    ///   found within the requested limits.
+    public func next(
+        probeMax: Int64,
+        probeMin: Int64 = 0,
+        options: SearchOptions = []
+    ) -> String {
+        next(probeMax, probeMin, options.rawValue)
+    }
+
     /// Returns whether the full pruning tables have been initialized.
     ///
     /// - Returns: `true` after `initialize()` has completed or compatible cached
@@ -168,10 +205,20 @@ public final class Search {
         probe
     }
 
+    /// The number of phase-2 probes used by the most recent search call.
+    public var probeCount: Int64 {
+        probe
+    }
+
     /// Returns the length of the current best solution.
     ///
     /// - Returns: The number of face turns in the most recent accepted solution.
     public func length() -> Int {
+        solLen
+    }
+
+    /// The length of the current best solution.
+    public var solutionLength: Int {
         solLen
     }
 

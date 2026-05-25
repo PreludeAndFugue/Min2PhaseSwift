@@ -3,22 +3,22 @@ import XCTest
 
 final class Min2PhaseTests: XCTestCase {
     func testSolvedCubeVerification() {
-        let solved = Tools.fromScramble([])
+        let solved = Tools.fromScramble([Move]())
         XCTAssertEqual(solved, "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB")
         XCTAssertEqual(Tools.verify(solved), 0)
     }
 
     func testStringAndArrayScrambleConversionMatch() {
-        let moves = [Util.Rx1, Util.Ux1, Util.Rx3, Util.Ux3, Util.Fx2]
+        let moves: [Move] = [.r, .u, .rPrime, .uPrime, .f2]
         XCTAssertEqual(Tools.fromScramble(moves), Tools.fromScramble("R U R' U' F2"))
     }
 
     func testMoveArrayParsingAndInversion() {
-        let moves = Tools.moveArray(from: "R U R' U' F2 . (5f)")
-        XCTAssertEqual(moves, [Util.Rx1, Util.Ux1, Util.Rx3, Util.Ux3, Util.Fx2])
+        let moves = Tools.moves(from: "R U R' U' F2 . (5f)")
+        XCTAssertEqual(moves, [.r, .u, .rPrime, .uPrime, .f2])
 
-        let solved = Tools.fromScramble([])
-        XCTAssertEqual(Tools.fromScramble(moves + Tools.inverseMoveArray(moves)), solved)
+        let solved = Tools.fromScramble([Move]())
+        XCTAssertEqual(Tools.fromScramble(moves + Tools.inverseMoves(moves)), solved)
     }
 
     func testPermutationCoordinateRoundTrips() {
@@ -35,21 +35,23 @@ final class Min2PhaseTests: XCTestCase {
     func testSelectedScrambleSolvesBackToSameCube() {
         let cube = Tools.fromScramble("R U R' U' F2")
         let search = Search()
-        let solution = search.solution(cube, 21, 100_000, 0, Search.INVERSE_SOLUTION)
+        let solution = search.solution(cube, options: .inverseSolution)
         XCTAssertFalse(solution.hasPrefix("Error"), solution)
         XCTAssertEqual(Tools.fromScramble(solution), cube)
+        XCTAssertEqual(search.probeCount, search.numberOfProbes())
+        XCTAssertEqual(search.solutionLength, search.length())
     }
 
     func testMoveArrayFromCubeGeneratesSameState() {
         let cube = Tools.fromScramble("R U R' U' F2")
-        let moves = Tools.moveArray(fromCube: cube, maxDepth: 21, probeMax: 100_000)
+        let moves = Tools.moves(fromCube: cube)
         XCTAssertNotNil(moves)
         XCTAssertEqual(Tools.fromScramble(moves ?? []), cube)
     }
 
     func testSeededRandomCubeIsSolvable() {
         let random = JavaRandom(seed: 42)
-        let cube = Tools.randomCube(random)
+        let cube = Tools.randomCube(using: random)
         XCTAssertEqual(Tools.verify(cube), 0)
     }
 }

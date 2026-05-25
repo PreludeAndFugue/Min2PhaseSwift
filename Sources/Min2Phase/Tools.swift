@@ -123,6 +123,14 @@ public enum Tools {
         randomState(nil, nil, nil, nil, gen)
     }
 
+    /// Generates a uniformly random solvable cube state using a supplied source.
+    ///
+    /// - Parameter randomSource: The random source used for this generation only.
+    /// - Returns: A 54-character facelet string.
+    public static func randomCube(using randomSource: Min2PhaseRandomSource) -> String {
+        randomCube(randomSource)
+    }
+
     /// Finds a move array that generates the supplied cube state.
     ///
     /// This is useful for unbiased states returned by `randomCube()`. Because
@@ -157,6 +165,45 @@ public enum Tools {
         return inverseMoveArray(moveArray(from: solution))
     }
 
+    /// Finds typed moves that generate the supplied cube state.
+    ///
+    /// This is the Swift-native equivalent of `moveArray(fromCube:maxDepth:
+    /// probeMax:probeMin:verbose:)`.
+    ///
+    /// - Parameters:
+    ///   - facelets: The cube state as a 54-character facelet string.
+    ///   - maxDepth: Maximum allowed solver depth.
+    ///   - probeMax: Maximum number of phase-2 probes before giving up.
+    ///   - probeMin: Minimum number of phase-2 probes to spend before accepting
+    ///     a solution; values above `probeMax` are clamped by `Search`.
+    ///   - options: Solver options. `.inverseSolution` and `.appendLength` are
+    ///     ignored because this method needs a parseable forward solution before
+    ///     inversion.
+    /// - Returns: Moves that produce `facelets`, or `nil` if the solver returns
+    ///   an error.
+    public static func moves(
+        fromCube facelets: String,
+        maxDepth: Int = 21,
+        probeMax: Int64 = 100_000,
+        probeMin: Int64 = 0,
+        options: SearchOptions = []
+    ) -> [Move]? {
+        var parseableOptions = options
+        parseableOptions.remove(.inverseSolution)
+        parseableOptions.remove(.appendLength)
+        let solution = Search().solution(
+            facelets,
+            maxDepth: maxDepth,
+            probeMax: probeMax,
+            probeMin: probeMin,
+            options: parseableOptions
+        )
+        if solution.hasPrefix("Error") {
+            return nil
+        }
+        return inverseMoves(moves(from: solution))
+    }
+
     /// Parses a move string into the internal min2phase move-array encoding.
     ///
     /// Recognized moves are `U`, `R`, `F`, `D`, `L`, and `B` with optional `2`
@@ -166,6 +213,17 @@ public enum Tools {
     /// - Returns: Move indices in the order accepted by `fromScramble(_:)`.
     public static func moveArray(from moves: String) -> [Int] {
         parseMoveArray(moves)
+    }
+
+    /// Parses a move string into typed moves.
+    ///
+    /// Recognized moves are `U`, `R`, `F`, `D`, `L`, and `B` with optional `2`
+    /// or `'` suffixes. Separators such as spaces and `.` are ignored.
+    ///
+    /// - Parameter moves: A standard outer-move string.
+    /// - Returns: Typed moves in the order accepted by `fromScramble(_:)`.
+    public static func moves(from moves: String) -> [Move] {
+        moveArray(from: moves).compactMap(Move.init(rawValue:))
     }
 
     /// Returns the inverse of a move array.
@@ -189,6 +247,17 @@ public enum Tools {
                 return axis
             }
         }
+    }
+
+    /// Returns the inverse of typed moves.
+    ///
+    /// Applying the returned moves after `moves` returns the cube to its prior
+    /// state.
+    ///
+    /// - Parameter moves: The moves to invert.
+    /// - Returns: The inverse moves.
+    public static func inverseMoves(_ moves: [Move]) -> [Move] {
+        moves.reversed().map(\.inverse)
     }
 
     private static func resolveOri(_ arr: inout [Int], _ base: Int, _ gen: Min2PhaseRandomSource) -> Int {
@@ -533,6 +602,14 @@ public enum Tools {
             swap(&c1, &c2)
         }
         return Util.toFaceCube(c1)
+    }
+
+    /// Converts typed moves into the resulting cube facelet string.
+    ///
+    /// - Parameter scramble: The moves to apply to the solved cube.
+    /// - Returns: A 54-character facelet string.
+    public static func fromScramble(_ scramble: [Move]) -> String {
+        fromScramble(scramble.map(\.rawValue))
     }
 
     /// Converts a standard outer-move scramble string into a cube facelet string.

@@ -13,6 +13,9 @@ state verification.
 - `Tools`: helper APIs for scramble-to-facelet conversion, random cube
   generation, SuperFlip generation, verification, and pruning table cache
   serialization.
+- `Move`: a Swift enum for the 18 outer-layer moves (`.u`, `.u2`,
+  `.uPrime`, and so on).
+- `SearchOptions`: a Swift `OptionSet` for solver formatting/search flags.
 - `JavaRandom`: a Java-compatible random source, useful for reproducing the
   original Java benchmark/test behavior.
 
@@ -28,10 +31,9 @@ let search = Search()
 
 let solution = search.solution(
     cube,
-    21,
-    100_000,
-    0,
-    Search.INVERSE_SOLUTION
+    maxDepth: 21,
+    probeMax: 100_000,
+    options: .inverseSolution
 )
 
 print(solution)
@@ -44,12 +46,12 @@ print(solution)
 array to recover. To get a move array that produces the same state, solve the
 cube and invert the solution.
 
-The package exposes this as `Tools.moveArray(fromCube:)`:
+The package exposes this as `Tools.moves(fromCube:)`, which returns `[Move]`:
 
 ```swift
 let cube = Tools.randomCube()
 
-if let moves = Tools.moveArray(fromCube: cube) {
+if let moves = Tools.moves(fromCube: cube) {
     let regeneratedCube = Tools.fromScramble(moves)
     print(regeneratedCube == cube) // true
 }
@@ -59,16 +61,24 @@ You can also use the lower-level helpers directly:
 
 ```swift
 let cube = Tools.randomCube()
-let solution = Search().solution(cube, 21, 100_000, 0, 0)
+let solution = Search().solution(cube)
 
-let solutionMoves = Tools.moveArray(from: solution)
-let scrambleMoves = Tools.inverseMoveArray(solutionMoves)
+let solutionMoves = Tools.moves(from: solution)
+let scrambleMoves = Tools.inverseMoves(solutionMoves)
 
 print(Tools.fromScramble(scrambleMoves) == cube) // true
 ```
 
-`Tools.moveArray(fromCube:)` returns `nil` if the solver returns an error, such
+`Tools.moves(fromCube:)` returns `nil` if the solver returns an error, such
 as an invalid cube state or a probe/depth limit failure.
+
+The Java-compatible integer APIs are still available when you need exact
+min2phase move encoding:
+
+```swift
+let integerMoves = Tools.moveArray(from: "R U R' U'")
+let cube = Tools.fromScramble(integerMoves)
+```
 
 ## Running Tests
 
